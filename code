@@ -1,0 +1,506 @@
+class Solution {
+    public int maxSubArray(int[] nums) {
+        int currentSum = nums[0];
+        int maxSum = nums[0];
+
+        for (int i = 1; i < nums.length; i++) {
+            currentSum = Math.max(nums[i], currentSum + nums[i]);
+            maxSum = Math.max(maxSum, currentSum);
+        }
+
+        return maxSum;
+    }
+}
+
+class Solution {
+    public int compress(char[] chars) {
+        int i = 0;      // read pointer
+        int index = 0;  // write pointer
+
+        while (i < chars.length) {
+            char current = chars[i];
+            int count = 0;
+
+            while (i < chars.length && chars[i] == current) {
+                i++;
+                count++;
+            }
+
+            chars[index++] = current;
+
+            if (count > 1) {
+                String cnt = String.valueOf(count);
+
+                for (char c : cnt.toCharArray()) {
+                    chars[index++] = c;
+                }
+            }
+        }
+
+        return index;
+    }
+}
+
+class Solution {
+    public int trap(int[] height) {
+        int left = 0;
+        int right = height.length - 1;
+
+        int leftMax = 0;
+        int rightMax = 0;
+
+        int water = 0;
+
+        while (left < right) {
+            if (height[left] < height[right]) {
+                if (height[left] >= leftMax) {
+                    leftMax = height[left];
+                } else {
+                    water += leftMax - height[left];
+                }
+                left++;
+            } else {
+                if (height[right] >= rightMax) {
+                    rightMax = height[right];
+                } else {
+                    water += rightMax - height[right];
+                }
+                right--;
+            }
+        }
+
+        return water;
+    }
+}
+
+
+
+//window fucntions
+Step 1: The Problem
+Consider this table:
+Employee
+Emp_ID	Name	Dept	Salary
+101	John	HR	50000
+102	Alice	HR	60000
+103	Bob	HR	70000
+104	David	IT	80000
+105	Emma	IT	90000
+________________________________________
+Question 1: Find Average Salary of Each Department
+Using GROUP BY:
+SELECT Dept, AVG(Salary)
+FROM Employee
+GROUP BY Dept;
+Output:
+Dept	Avg_Salary
+HR	60000
+IT	85000
+Problem
+We lost employee details.
+We cannot see John, Alice, Bob, etc.
+Sometimes we want:
+Emp_ID	Name	Dept	Salary	Dept_Avg
+101	John	HR	50000	60000
+102	Alice	HR	60000	60000
+103	Bob	HR	70000	60000
+104	David	IT	80000	85000
+105	Emma	IT	90000	85000
+This is where Window Functions help.
+
+If you try:
+SELECT Emp_ID, Name, Dept, Salary, AVG(Salary)
+FROM Employee
+GROUP BY Dept;
+You will get an error in most databases because Emp_ID, Name, and Salary are neither:
+•	included in GROUP BY, nor 
+•	aggregated. 
+________________________________________
+If You Add All Columns to GROUP BY
+SELECT Emp_ID, Name, Dept_id, Salary, AVG(Salary)
+FROM Employees
+GROUP BY Emp_ID, Name, Dept_id;
+Output:
+Emp_ID	Name	Dept	Salary	AVG(Salary)
+101	John	HR	50000	50000
+102	Alice	HR	60000	60000
+103	Bob	HR	70000	70000
+Now the average becomes each employee's salary because every row is its own group. This is not what we want.
+________________________________________
+Using Window Function
+SELECT
+    Emp_ID,
+    Name,
+    Dept,
+    Salary,
+    AVG(Salary) OVER(PARTITION BY Dept) AS Dept_Avg
+FROM Employee;
+Output:
+Emp_ID	Name	Dept	Salary	Dept_Avg
+101	John	HR	50000	60000
+102	Alice	HR	60000	60000
+103	Bob	HR	70000	60000
+
+________________________________________
+Step 2: What is a Window Function?
+A Window Function performs calculations on a group of rows while keeping all rows visible.
+General Syntax:
+Function() OVER(...)
+Example:
+AVG(Salary) OVER(PARTITION BY Dept)
+Think:
+•	AVG() → What calculation?
+•	PARTITION BY Dept → Group employees by department
+•	OVER() → Perform window calculation
+________________________________________
+Category 1: Aggregate Window Functions
+These are normal aggregate functions used with OVER().
+AVG()
+SELECT
+Name,
+Dept,
+Salary,
+AVG(Salary) OVER(PARTITION BY Dept) AS Dept_Avg
+FROM Employee;
+Output:
+Name	Dept	Salary	Dept_Avg
+John	HR	50000	60000
+Alice	HR	60000	60000
+Bob	HR	70000	60000
+David	IT	80000	85000
+Emma	IT	90000	85000
+________________________________________
+SUM()
+Find total salary of each department.
+SELECT
+Name,
+Dept,
+Salary,
+SUM(Salary) OVER(PARTITION BY Dept) AS Total_Salary
+FROM Employee;
+Output:
+Name	Dept	Salary	Total_Salary
+John	HR	50000	180000
+Alice	HR	60000	180000
+Bob	HR	70000	180000
+David	IT	80000	170000
+Emma	IT	90000	170000
+		
+		
+		
+		
+		
+	
+	
+________________________________________
+Category 2: Ranking Functions
+Most important interview topic.
+________________________________________
+ROW_NUMBER()
+Assigns unique numbers.
+SELECT
+Name,
+Dept,
+Salary,
+ROW_NUMBER() OVER(
+PARTITION BY Dept
+ORDER BY Salary DESC
+) AS RN
+FROM Employee;
+Output:
+HR Department
+Name	Salary	RN
+Bob	70000	1
+Alice	60000	2
+John	50000	3
+IT Department
+Name	Salary	RN
+Emma	90000	1
+David	80000	2
+Uses
+Top 1 employee per department.
+SELECT *
+FROM (
+SELECT Name,
+Dept,
+Salary,
+ROW_NUMBER() OVER(
+PARTITION BY Dept
+ORDER BY Salary DESC
+) RN
+FROM Employee
+) X
+WHERE RN=1;
+________________________________________
+RANK()
+Suppose:
+Name	Salary
+A	100
+B	90
+C	90
+D	80
+Query:
+SELECT Name,
+Salary,
+RANK() OVER(ORDER BY Salary DESC) AS Rank_No
+FROM Employee;
+Output:
+Salary	Rank
+100	1
+90	2
+90	2
+80	4
+Notice:
+Rank 3 skipped.
+________________________________________
+DENSE_RANK()
+Same example.
+SELECT
+Name,
+Salary,
+DENSE_RANK() OVER(ORDER BY Salary DESC) AS Dense_Rank_No
+FROM Employee;
+Output:
+Salary	Dense Rank
+100	1
+90	2
+90	2
+80	3
+No skipping.
+Easy Memory Trick
+ROW_NUMBER -> Unique numbers
+
+RANK -> Skip numbers after tie
+
+DENSE_RANK -> No skipping
+Difference Between RANK() and DENSE_RANK()
+Feature	RANK()	DENSE_RANK()
+Same values get same rank	✅ Yes	✅ Yes
+Skips rank after a tie	✅ Yes	❌ No
+Used in competition ranking	✅ Yes	❌ Less common
+Used for Nth highest salary (with ties)	Sometimes	✅ Preferred
+
+Category 3: Value Functions
+Used to access previous or next row values.
+LAG()
+Previous row value.
+Table:
+Month	Sales
+Jan	1000
+Feb	1500
+Mar	1800
+Query:
+SELECT
+    Month,
+    Sales,
+    LAG(Sales) OVER(ORDER BY Month) AS Previous
+FROM Sales;
+Output:
+Month	Sales	Previous
+Jan	1000	NULL
+Feb	1500	1000
+Mar	1800	1500
+________________________________________
+LEAD()
+Next row value.
+SELECT
+Month,
+Sales,
+LEAD(Sales) OVER(ORDER BY Month)
+FROM Sales;
+Output:
+Month	Sales	Next
+Jan	1000	1500
+Feb	1500	1800
+Mar	1800	NULL
+________________________________________
+Category 4: Running Total
+Suppose:
+Day	Amount
+1	100
+2	200
+3	300
+Query:
+SELECT
+Day,
+Amount,
+SUM(Amount)
+OVER(
+ORDER BY Day
+) AS Running_Total
+FROM Orders;
+Output:
+Day	Amount	Running_Total
+1	100	100
+2	200	300
+3	300	600
+Explanation:
+Day1 = 100
+
+Day2 = 100+200=300
+
+Day3 = 100+200+300=600
+________________________________________
+PARTITION BY vs ORDER BY
+This is where students get confused.
+PARTITION BY
+Creates groups.
+AVG(Salary)
+OVER(PARTITION BY Dept)
+HR group separately.
+IT group separately.
+________________________________________
+ORDER BY
+Sorts rows inside each group.
+ROW_NUMBER()
+OVER(
+PARTITION BY Dept
+ORDER BY Salary DESC
+)
+First group by department.
+Then sort salaries within each department.
+________________________________________
+Interview Question
+Find Second Highest Salary in Each Department
+SELECT *
+FROM
+(
+SELECT
+Name,
+Dept,
+Salary,
+DENSE_RANK() OVER(
+PARTITION BY Dept
+ORDER BY Salary DESC
+) DR
+FROM Employee
+) X
+WHERE DR=2;
+________________________________________
+One-Line Summary for Students
+Window Function = Perform calculations across related rows without losing individual row details.
+Main Categories
+1.	Aggregate Functions
+o	SUM()
+o	AVG()
+o	COUNT()
+o	MAX()
+o	MIN()
+2.	Ranking Functions
+o	ROW_NUMBER()
+o	RANK()
+o	DENSE_RANK()
+3.	Value Functions
+o	LAG()
+o	LEAD()
+o	FIRST_VALUE()
+o	LAST_VALUE()
+4.	Running Totals / Moving Averages
+o	SUM() OVER()
+o	AVG() OVER()
+This flow (Problem → GROUP BY limitation → OVER() → PARTITION BY → Ranking → LAG/LEAD → Interview question) works very well for a 30–45 minute classroom session.
+
+//sql assessment
+SQL Assessment Questions with Solutions
+1. Employees in Locations with At Least 3 Departments
+Solution:
+SELECT e.emp_id, e.name
+FROM Employees e
+JOIN Departments d ON e.dept_id = d.dept_id
+WHERE e.hire_date < '2023-01-01'
+AND d.loc_id IN (
+    SELECT loc_id
+    FROM Departments
+    GROUP BY loc_id
+    HAVING COUNT(*) >= 3
+);
+2. Top 3 Highest Spending Customers Per Country
+Solution:
+CTE-Common Table Expression
+WITH CustomerSpending AS (
+    SELECT u.user_id, u.name, u.country,
+           SUM(o.total_amount) total_spent
+    FROM Users u
+    JOIN Orders o ON u.user_id=o.user_id
+    GROUP BY u.user_id,u.name,u.country
+)
+SELECT *
+FROM (
+    SELECT *,
+           DENSE_RANK() OVER(PARTITION BY country ORDER BY total_spent DESC) rnk
+    FROM CustomerSpending
+) x
+WHERE rnk <= 3;
+3. Second Highest Salary in Each Department
+Solution:
+SELECT *
+FROM (
+    SELECT name, dept_id, salary,
+           DENSE_RANK() OVER(PARTITION BY dept_id ORDER BY salary DESC) rnk
+    FROM Employees
+) x
+WHERE rnk = 2;
+
+4. Monthly Revenue Report
+Solution:
+SELECT MONTH(order_date) month_no,
+       SUM(total_amount) revenue
+FROM Orders
+WHERE YEAR(order_date)=2024
+GROUP BY MONTH(order_date);
+5. Customers with No Orders
+Solution:
+SELECT u.user_id, u.name
+FROM users u
+LEFT JOIN Orders o
+ON u.user_id=o.user_id
+WHERE o.order_id IS NULL;
+6. Most Ordered Product
+Solution:
+SELECT p.product_id,p.product_name,
+       SUM(oi.quantity) total_orders
+FROM Products p
+JOIN Order_Items oi
+ON p.product_id=oi.product_id
+GROUP BY p.product_id,p.product_name
+ORDER BY total_orders DESC
+LIMIT 1;
+7. Consecutive Login Days
+Solution:
+SELECT DISTINCT l1.user_id
+FROM User_Logins l1
+JOIN User_Logins l2
+  ON l1.user_id = l2.user_id
+ AND l1.login_date = DATE_ADD(l2.login_date, INTERVAL 1 DAY);
+-- Advanced solution uses LAG/ROW_NUMBER for consecutive day
+SELECT DISTINCT user_id
+FROM (
+    SELECT user_id,
+           login_date,
+           LAG(login_date) OVER(
+               PARTITION BY user_id
+               ORDER BY login_date
+           ) AS prev_login
+    FROM User_Logins
+) X
+WHERE DATEDIFF(login_date, prev_login) = 1;
+8. Department Wise Employee Count
+Solution:
+SELECT d.dept_name,
+       COUNT(e.emp_id) employee_count
+FROM Departments d
+LEFT JOIN Employees e
+ON d.dept_id=e.dept_id 
+GROUP BY d.dept_name;
+9. Highest Order Value per Customer
+Solution:
+SELECT user_id,
+       MAX(total_amount) highest_order
+FROM Orders
+GROUP BY user_id;
+10. Duplicate Records Detection
+Solution:
+SELECT email,
+       COUNT(*) duplicate_count
+FROM Users
+GROUP BY email
+HAVING COUNT(*) > 1;
